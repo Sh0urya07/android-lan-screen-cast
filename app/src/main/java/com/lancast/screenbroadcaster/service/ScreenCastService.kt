@@ -30,6 +30,7 @@ import com.lancast.screenbroadcaster.capture.ScreenCapturer
 import com.lancast.screenbroadcaster.model.AudioMode
 import com.lancast.screenbroadcaster.model.BroadcastConfig
 import com.lancast.screenbroadcaster.model.BroadcastState
+import com.lancast.screenbroadcaster.model.StreamImageFormat
 import com.lancast.screenbroadcaster.network.AudioBroadcaster
 import com.lancast.screenbroadcaster.network.FrameBroadcaster
 import com.lancast.screenbroadcaster.network.LanHttpServer
@@ -92,13 +93,17 @@ class ScreenCastService : Service() {
                 val audioMode = intent.getStringExtra(EXTRA_AUDIO_MODE)
                     ?.let { name -> AudioMode.entries.firstOrNull { it.name == name } }
                     ?: AudioMode.OFF
+                val imageFormat = intent.getStringExtra(EXTRA_IMAGE_FORMAT)
+                    ?.let { name -> StreamImageFormat.entries.firstOrNull { it.name == name } }
+                    ?: StreamImageFormat.JPEG
                 val config = BroadcastConfig(
                     port = intent.getIntExtra(EXTRA_PORT, BroadcastConfig.DEFAULT_PORT),
-                    scalePercent = intent.getIntExtra(EXTRA_SCALE, 75),
-                    jpegQuality = intent.getIntExtra(EXTRA_QUALITY, 75),
-                    targetFps = intent.getIntExtra(EXTRA_FPS, 20),
+                    scalePercent = intent.getIntExtra(EXTRA_SCALE, 100),
+                    jpegQuality = intent.getIntExtra(EXTRA_QUALITY, 92),
+                    targetFps = intent.getIntExtra(EXTRA_FPS, 30),
                     pinCode = intent.getStringExtra(EXTRA_PIN).orEmpty(),
-                    audioMode = audioMode
+                    audioMode = audioMode,
+                    imageFormat = imageFormat
                 )
                 if (resultCode != Activity.RESULT_OK || resultData == null) {
                     _state.update { it.copy(isStreaming = false, errorMessage = "Screen capture permission was denied.") }
@@ -419,6 +424,7 @@ class ScreenCastService : Service() {
         const val EXTRA_FPS = "extra_fps"
         const val EXTRA_PIN = "extra_pin"
         const val EXTRA_AUDIO_MODE = "extra_audio_mode"
+        const val EXTRA_IMAGE_FORMAT = "extra_image_format"
 
         private val _state = MutableStateFlow(BroadcastState())
         val state: StateFlow<BroadcastState> = _state.asStateFlow()
@@ -439,6 +445,7 @@ class ScreenCastService : Service() {
                 putExtra(EXTRA_FPS, config.sanitizedFps)
                 putExtra(EXTRA_PIN, config.sanitizedPin)
                 putExtra(EXTRA_AUDIO_MODE, config.audioMode.name)
+                putExtra(EXTRA_IMAGE_FORMAT, config.imageFormat.name)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)

@@ -153,9 +153,16 @@ object ViewerHtml {
       width: 100%;
       height: 100%;
       object-fit: contain;
+      image-rendering: high-quality;
       user-select: none;
       -webkit-user-drag: none;
-      transition: transform 0.2s ease;
+      transition: transform 0.2s ease, filter 0.2s ease;
+    }
+    #stream.pic-oled {
+      filter: contrast(1.08) saturate(1.16) brightness(1.01);
+    }
+    #stream.pic-ultra {
+      filter: url(#ultraSharp) contrast(1.08) saturate(1.16);
     }
     #stream.cover {
       width: 100%;
@@ -306,6 +313,13 @@ object ViewerHtml {
   </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <filter id="ultraSharp">
+        <feConvolveMatrix order="3" kernelMatrix="0 -0.22 0 -0.22 1.88 -0.22 0 -0.22 0" preserveAlpha="true" />
+      </filter>
+    </defs>
+  </svg>
   <div class="app" id="appRoot">
     <header class="topbar" id="topbar">
       <div class="brand">
@@ -325,6 +339,7 @@ object ViewerHtml {
           <input id="volSlider" type="range" min="0" max="100" value="100" />
         </label>
         <button id="controlBtn" type="button">Control: Off</button>
+        <button id="picBtn" type="button" class="active-pill">Picture: Ultra OLED</button>
         <button id="pauseBtn" type="button">Pause</button>
         <button id="fitBtn" type="button">Fit: Contain</button>
         <button id="rotateBtn" type="button">Rotate: 0&deg;</button>
@@ -334,7 +349,7 @@ object ViewerHtml {
     </header>
 
     <main class="stage" id="stage">
-      <img id="stream" alt="Android Screen Broadcast" draggable="false" />
+      <img id="stream" class="pic-ultra" alt="Android Screen Broadcast" draggable="false" />
       <div class="overlay hidden" id="pinOverlay">
         <form class="card" id="pinForm">
           <h2>Enter Broadcast PIN</h2>
@@ -381,6 +396,7 @@ object ViewerHtml {
       const typeForm = document.getElementById('typeForm');
       const typeInput = document.getElementById('typeInput');
       const toastEl = document.getElementById('toast');
+      const picBtn = document.getElementById('picBtn');
       const pauseBtn = document.getElementById('pauseBtn');
       const fitBtn = document.getElementById('fitBtn');
       const rotateBtn = document.getElementById('rotateBtn');
@@ -394,6 +410,8 @@ object ViewerHtml {
 
       const fitModes = ['contain', 'cover', 'stretch', 'actual'];
       let fitIndex = 0;
+      const picModes = ['ultra', 'oled', 'standard'];
+      let picIndex = 0;
       let rotation = 0;
       let paused = false;
       let reconnectTimer = null;
@@ -766,6 +784,24 @@ object ViewerHtml {
           actual: 'Fit: 1:1'
         };
         fitBtn.textContent = labels[mode];
+      });
+
+      picBtn.addEventListener('click', function() {
+        picIndex = (picIndex + 1) % picModes.length;
+        const mode = picModes[picIndex];
+        streamImg.classList.remove('pic-ultra', 'pic-oled');
+        if (mode === 'ultra') {
+          streamImg.classList.add('pic-ultra');
+          picBtn.className = 'active-pill';
+          picBtn.textContent = 'Picture: Ultra OLED';
+        } else if (mode === 'oled') {
+          streamImg.classList.add('pic-oled');
+          picBtn.className = 'active-pill';
+          picBtn.textContent = 'Picture: OLED Vivid';
+        } else {
+          picBtn.className = '';
+          picBtn.textContent = 'Picture: Standard';
+        }
       });
 
       rotateBtn.addEventListener('click', function() {

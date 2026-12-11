@@ -13,7 +13,8 @@ class FrameBroadcaster {
         val bytes: ByteArray,
         val sequence: Long,
         val width: Int,
-        val height: Int
+        val height: Int,
+        val mimeType: String = "image/jpeg"
     )
 
     private val lock = ReentrantLock()
@@ -23,7 +24,7 @@ class FrameBroadcaster {
     private var sequenceCounter: Long = 0L
     private var stopped: Boolean = false
 
-    fun publish(jpegBytes: ByteArray, width: Int, height: Int) {
+    fun publish(jpegBytes: ByteArray, width: Int, height: Int, mimeType: String = "image/jpeg") {
         lock.withLock {
             if (stopped) return
             sequenceCounter += 1L
@@ -31,7 +32,8 @@ class FrameBroadcaster {
                 bytes = jpegBytes,
                 sequence = sequenceCounter,
                 width = width,
-                height = height
+                height = height,
+                mimeType = mimeType
             )
             frameAvailable.signalAll()
         }

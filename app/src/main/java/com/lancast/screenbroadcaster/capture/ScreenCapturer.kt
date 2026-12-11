@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import com.lancast.screenbroadcaster.model.BroadcastConfig
+import com.lancast.screenbroadcaster.model.StreamImageFormat
 import com.lancast.screenbroadcaster.network.FrameBroadcaster
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
@@ -194,12 +195,21 @@ class ScreenCapturer(
             }
 
             jpegBuffer.reset()
-            outputBitmap.compress(Bitmap.CompressFormat.JPEG, config.sanitizedQuality, jpegBuffer)
+            val compressFormat = when (config.imageFormat) {
+                StreamImageFormat.PNG -> Bitmap.CompressFormat.PNG
+                StreamImageFormat.JPEG -> Bitmap.CompressFormat.JPEG
+            }
+            outputBitmap.compress(compressFormat, config.sanitizedQuality, jpegBuffer)
             if (outputBitmap !== bitmap) {
                 outputBitmap.recycle()
             }
 
-            broadcaster.publish(jpegBuffer.toByteArray(), width, height)
+            broadcaster.publish(
+                jpegBytes = jpegBuffer.toByteArray(),
+                width = width,
+                height = height,
+                mimeType = config.imageFormat.mimeType
+            )
             hasPublishedFirstFrame = true
             lastFrameTimeMs = nowMs
 

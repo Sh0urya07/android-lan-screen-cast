@@ -211,7 +211,7 @@ class LanHttpServer(
                     if (latest == null) {
                         writeResponse(output, "503 Service Unavailable", "text/plain", "No frame available yet".toByteArray())
                     } else {
-                        writeResponse(output, "200 OK", "image/jpeg", latest.bytes)
+                        writeResponse(output, "200 OK", latest.mimeType, latest.bytes)
                     }
                 }
 
@@ -269,14 +269,14 @@ class LanHttpServer(
         try {
             var lastSeq = 0L
             broadcaster.getLatest()?.let { initial ->
-                writeFramePart(output, initial.bytes)
+                writeFramePart(output, initial.bytes, initial.mimeType)
                 lastSeq = initial.sequence
             }
 
             while (running.get()) {
                 val next = broadcaster.awaitNextFrame(lastSeq, timeoutMs = 2000L) ?: continue
                 if (next.sequence <= lastSeq) continue
-                writeFramePart(output, next.bytes)
+                writeFramePart(output, next.bytes, next.mimeType)
                 lastSeq = next.sequence
             }
         } finally {
@@ -370,15 +370,19 @@ class LanHttpServer(
         }
     }
 
-    private fun writeFramePart(output: BufferedOutputStream, jpegBytes: ByteArray) {
+    private fun writeFramePart(
+        output: BufferedOutputStream,
+        frameBytes: ByteArray,
+        mimeType: String = "image/jpeg"
+    ) {
         val partHeader = buildString {
             append("--$BOUNDARY\r\n")
-            append("Content-Type: image/jpeg\r\n")
-            append("Content-Length: ${jpegBytes.size}\r\n")
+            append("Content-Type: $mimeType\r\n")
+            append("Content-Length: ${frameBytes.size}\r\n")
             append("\r\n")
         }
         output.write(partHeader.toByteArray(StandardCharsets.US_ASCII))
-        output.write(jpegBytes)
+        output.write(frameBytes)
         output.write(CRLF)
         output.flush()
     }

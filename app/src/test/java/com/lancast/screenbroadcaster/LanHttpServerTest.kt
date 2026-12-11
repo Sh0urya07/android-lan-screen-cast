@@ -272,4 +272,29 @@ class LanHttpServerTest {
             server.stop()
         }
     }
+
+    @Test
+    fun servesPngFramesWithMatchingContentType() {
+        val broadcaster = FrameBroadcaster()
+        val fakePng = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        broadcaster.publish(fakePng, 1080, 1920, mimeType = "image/png")
+        val server = LanHttpServer(
+            port = 0,
+            broadcaster = broadcaster,
+            statusProvider = {
+                LanHttpServer.StreamStatusSnapshot(streaming = true, width = 1080, height = 1920, fps = 15)
+            }
+        )
+        server.start()
+        try {
+            val baseUrl = "http://127.0.0.1:${server.boundPort}"
+            val snap = (URL("$baseUrl/snapshot.jpg").openConnection() as HttpURLConnection)
+            assertEquals(200, snap.responseCode)
+            assertEquals("image/png", snap.contentType)
+            assertArrayEquals(fakePng, snap.inputStream.readBytes())
+        } finally {
+            broadcaster.shutdown()
+            server.stop()
+        }
+    }
 }

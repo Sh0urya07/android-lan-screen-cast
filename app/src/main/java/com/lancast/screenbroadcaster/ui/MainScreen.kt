@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.lancast.screenbroadcaster.model.AudioMode
 import com.lancast.screenbroadcaster.model.BroadcastConfig
 import com.lancast.screenbroadcaster.model.BroadcastState
+import com.lancast.screenbroadcaster.model.StreamImageFormat
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -326,6 +327,60 @@ fun MainScreen(
                         )
                     }
 
+                    Text("Quality Preset", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = config.scalePercent == 100 && config.imageFormat == StreamImageFormat.JPEG && config.jpegQuality >= 95,
+                            onClick = {
+                                if (!state.isStreaming) {
+                                    onConfigChange(
+                                        config.copy(
+                                            scalePercent = 100,
+                                            jpegQuality = 98,
+                                            targetFps = 30,
+                                            imageFormat = StreamImageFormat.JPEG
+                                        )
+                                    )
+                                }
+                            },
+                            enabled = !state.isStreaming,
+                            label = { Text("Ultra Crisp") }
+                        )
+                        FilterChip(
+                            selected = config.scalePercent == 100 && config.imageFormat == StreamImageFormat.PNG,
+                            onClick = {
+                                if (!state.isStreaming) {
+                                    onConfigChange(
+                                        config.copy(
+                                            scalePercent = 100,
+                                            targetFps = 15,
+                                            imageFormat = StreamImageFormat.PNG
+                                        )
+                                    )
+                                }
+                            },
+                            enabled = !state.isStreaming,
+                            label = { Text("Lossless PNG") }
+                        )
+                        FilterChip(
+                            selected = config.scalePercent == 75 && config.imageFormat == StreamImageFormat.JPEG,
+                            onClick = {
+                                if (!state.isStreaming) {
+                                    onConfigChange(
+                                        config.copy(
+                                            scalePercent = 75,
+                                            jpegQuality = 80,
+                                            targetFps = 20,
+                                            imageFormat = StreamImageFormat.JPEG
+                                        )
+                                    )
+                                }
+                            },
+                            enabled = !state.isStreaming,
+                            label = { Text("Balanced") }
+                        )
+                    }
+
                     Text("Audio Source", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AudioMode.entries.forEach { mode ->
@@ -340,12 +395,24 @@ fun MainScreen(
 
                     Text("Resolution Scale", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(50 to "50% (Fast)", 75 to "75% (Balanced)", 100 to "100% (Sharp)").forEach { (pct, label) ->
+                        listOf(50 to "50% (Fast)", 75 to "75% (Balanced)", 100 to "100% (Native)").forEach { (pct, label) ->
                             FilterChip(
                                 selected = config.scalePercent == pct,
                                 onClick = { if (!state.isStreaming) onConfigChange(config.copy(scalePercent = pct)) },
                                 enabled = !state.isStreaming,
                                 label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Text("Image Encoding", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StreamImageFormat.entries.forEach { fmt ->
+                            FilterChip(
+                                selected = config.imageFormat == fmt,
+                                onClick = { if (!state.isStreaming) onConfigChange(config.copy(imageFormat = fmt)) },
+                                enabled = !state.isStreaming,
+                                label = { Text(fmt.label) }
                             )
                         }
                     }
@@ -362,20 +429,28 @@ fun MainScreen(
                         }
                     }
 
-                    Column {
+                    if (config.imageFormat == StreamImageFormat.JPEG) {
+                        Column {
+                            Text(
+                                text = "JPEG Quality: ${config.jpegQuality}%",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            Slider(
+                                value = config.jpegQuality.toFloat(),
+                                onValueChange = { value ->
+                                    if (!state.isStreaming) {
+                                        onConfigChange(config.copy(jpegQuality = value.roundToInt()))
+                                    }
+                                },
+                                valueRange = 35f..100f,
+                                enabled = !state.isStreaming
+                            )
+                        }
+                    } else {
                         Text(
-                            text = "JPEG Quality: ${config.jpegQuality}%",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Slider(
-                            value = config.jpegQuality.toFloat(),
-                            onValueChange = { value ->
-                                if (!state.isStreaming) {
-                                    onConfigChange(config.copy(jpegQuality = value.roundToInt()))
-                                }
-                            },
-                            valueRange = 35f..95f,
-                            enabled = !state.isStreaming
+                            text = "Lossless PNG uses zero compression artifacts (higher Wi-Fi bandwidth).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
