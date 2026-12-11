@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">LAN Screen Cast</string>
+    <string name="notification_channel_name">Screen Broadcast</string>
+    <string name="notification_channel_desc">Shows when your screen is actively broadcasting over Wi-Fi</string>
+</resources>
