@@ -4,7 +4,8 @@ Broadcast your Android phone's screen **and sound** over your local Wi-Fi (or ph
 
 ## Features
 
-- **Browser-based webpage viewer (`GET /`)**: Responsive dark-mode HTML5 viewer with live status, resolution/FPS/viewer telemetry, sound toggle & volume slider, fullscreen toggle, fit/fill/1:1 zoom, 90° rotation, pause/resume, snapshot download, and automatic reconnect.
+- **Browser-based webpage viewer (`GET /`)**: Responsive dark-mode HTML5 viewer with true full-laptop scaling (`Contain`, `Fill`, `Stretch`, `1:1`), auto-hiding Fullscreen HUD, sound toggle & volume slider, 90° rotation, pause/resume, snapshot download, and automatic reconnect.
+- **Remote Control from Browser (`POST /api/control`)**: Optional Android Accessibility Service (`RemoteControlService`) lets you tap, swipe/drag, scroll with trackpad/mouse wheel, type text, and press Back/Home/Recents/Volume directly from the laptop webpage.
 - **Audio Broadcasting (`WS /ws/audio`)**: Supports **Device Audio** (internal app playback on Android 10+), **Microphone**, **Device + Mic** mixed, or **Off**, streamed as low-latency 44.1 kHz 16-bit PCM over WebSocket and played via the browser's Web Audio API (click **Enable Sound** on the webpage to start audio).
   - *Note*: Per Android OS rules, internal audio capture requires the `RECORD_AUDIO` permission and Android 10+, and apps that disallow capture (such as DRM streaming apps) output silence.
 - **MJPEG HTTP Stream (`GET /stream.mjpg`)**: Standard `multipart/x-mixed-replace` stream compatible with Chrome, Safari, Firefox, Edge, VLC, and OBS.

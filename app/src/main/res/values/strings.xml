@@ -2,4 +2,6 @@
     <string name="app_name">LAN Screen Cast</string>
     <string name="notification_channel_name">Screen Broadcast</string>
     <string name="notification_channel_desc">Shows when your screen is actively broadcasting over Wi-Fi</string>
+    <string name="accessibility_service_label">LAN Screen Cast Remote Control</string>
+    <string name="accessibility_service_description">Allows you to tap, swipe, scroll, and press navigation buttons on your Android screen from the LAN Screen Cast webpage.</string>
 </resources>

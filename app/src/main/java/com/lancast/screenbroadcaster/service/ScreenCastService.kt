@@ -181,11 +181,27 @@ class ScreenCastService : Service() {
                     width = current.captureWidth,
                     height = current.captureHeight,
                     fps = current.actualFps,
-                    audioEnabled = current.audioEnabled
+                    audioEnabled = current.audioEnabled,
+                    remoteControlEnabled = RemoteControlService.connected.value
                 )
             },
             onViewerCountChanged = { count ->
                 _state.update { it.copy(viewerCount = count) }
+            },
+            controlHandler = { command ->
+                val remote = RemoteControlService.instance ?: return@LanHttpServer false
+                when (command) {
+                    is LanHttpServer.ControlCommand.Tap -> remote.performTap(command.x, command.y)
+                    is LanHttpServer.ControlCommand.Swipe -> remote.performSwipe(
+                        command.x1,
+                        command.y1,
+                        command.x2,
+                        command.y2,
+                        command.durationMs
+                    )
+                    is LanHttpServer.ControlCommand.Nav -> remote.performNavAction(command.action)
+                    is LanHttpServer.ControlCommand.Text -> remote.inputText(command.text, command.replace)
+                }
             }
         )
 

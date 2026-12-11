@@ -63,13 +63,16 @@ fun MainScreen(
     state: BroadcastState,
     config: BroadcastConfig,
     portText: String,
+    remoteControlEnabled: Boolean,
     onPortTextChange: (String) -> Unit,
     onConfigChange: (BroadcastConfig) -> Unit,
     onStartClick: () -> Unit,
     onStopClick: () -> Unit,
     onCopyUrl: (String) -> Unit,
     onShareUrl: (String) -> Unit,
-    onRefreshNetwork: () -> Unit
+    onRefreshNetwork: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
+    onOpenAppInfo: () -> Unit
 ) {
     val activePort = if (state.isStreaming) state.port else config.sanitizedPort
     val displayUrls = state.lanAddresses.map { "http://$it:$activePort" }
@@ -409,6 +412,67 @@ fun MainScreen(
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+            }
+
+            // Remote Control Card
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (remoteControlEnabled) Color(0xFF22C55E) else Color(0xFF64748B)
+                                )
+                        )
+                        Text(
+                            text = if (remoteControlEnabled) {
+                                "Remote Control: Active"
+                            } else {
+                                "Remote Control: Off"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
+                    Text(
+                        text = if (remoteControlEnabled) {
+                            "You can click, swipe, scroll, type, and use Back/Home directly from the laptop webpage."
+                        } else {
+                            "Enable \"LAN Screen Cast Remote Control\" in Accessibility Settings to control your phone from the browser. On Android 13+, if the toggle is grayed out, tap App Info → ⋮ (top right) → Allow restricted settings first."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = onOpenAccessibilitySettings,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (remoteControlEnabled) "Accessibility Settings" else "Enable Remote Control")
+                        }
+                        if (!remoteControlEnabled) {
+                            OutlinedButton(
+                                onClick = onOpenAppInfo
+                            ) {
+                                Text("App Info")
+                            }
+                        }
                     }
                 }
             }

@@ -27,15 +27,30 @@ class LanHttpServer(
     private val audioBroadcaster: AudioBroadcaster = AudioBroadcaster(),
     private val pinCode: String = "",
     private val statusProvider: () -> StreamStatusSnapshot,
-    private val onViewerCountChanged: (Int) -> Unit = {}
+    private val onViewerCountChanged: (Int) -> Unit = {},
+    private val controlHandler: ((ControlCommand) -> Boolean)? = null
 ) {
+
+    sealed class ControlCommand {
+        data class Tap(val x: Float, val y: Float) : ControlCommand()
+        data class Swipe(
+            val x1: Float,
+            val y1: Float,
+            val x2: Float,
+            val y2: Float,
+            val durationMs: Long = 220L
+        ) : ControlCommand()
+        data class Nav(val action: String) : ControlCommand()
+        data class Text(val text: String, val replace: Boolean = false) : ControlCommand()
+    }
 
     data class StreamStatusSnapshot(
         val streaming: Boolean,
         val width: Int,
         val height: Int,
         val fps: Int,
-        val audioEnabled: Boolean = false
+        val audioEnabled: Boolean = false,
+        val remoteControlEnabled: Boolean = false
     )
 
     internal data class HttpRequest(
@@ -134,7 +149,7 @@ class LanHttpServer(
                     val status = statusProvider()
                     val authed = isAuthorized(request)
                     val json = """
-                        {"streaming":${status.streaming},"viewers":${activeViewers.get()},"width":${status.width},"height":${status.height},"fps":${status.fps},"audioEnabled":${status.audioEnabled},"sampleRate":${AudioBroadcaster.SAMPLE_RATE},"authRequired":${pinCode.isNotEmpty()},"authenticated":$authed}
+                        {"streaming":${status.streaming},"viewers":${activeViewers.get()},"width":${status.width},"height":${status.height},"fps":${status.fps},"audioEnabled":${status.audioEnabled},"remoteControlEnabled":${status.remoteControlEnabled},"sampleRate":${AudioBroadcaster.SAMPLE_RATE},"authRequired":${pinCode.isNotEmpty()},"authenticated":$authed}
                     """.trimIndent()
                     writeResponse(
                         output = output,
@@ -142,6 +157,24 @@ class LanHttpServer(
                         contentType = "application/json; charset=utf-8",
                         body = json.toByteArray(StandardCharsets.UTF_8)
                     )
+                }
+
+                request.method == "POST" && request.path == "/api/control" -> {
+                    if (!isAuthorized(request)) {
+                        writeResponse(output, "401 Unauthorized", "application/json; charset=utf-8", """{"ok":false}""".toByteArray())
+                        return
+                    }
+                    val cmd = parseControlCommand(request.body)
+                    if (cmd == null) {
+                        writeResponse(output, "400 Bad Request", "application/json; charset=utf-8", """{"ok":false,"error":"Invalid command"}""".toByteArray())
+                        return
+                    }
+                    val handled = controlHandler?.invoke(cmd) == true
+                    if (handled) {
+                        writeResponse(output, "200 OK", "application/json; charset=utf-8", """{"ok":true}""".toByteArray())
+                    } else {
+                        writeResponse(output, "503 Service Unavailable", "application/json; charset=utf-8", """{"ok":false,"error":"Remote control not enabled on Android"}""".toByteArray())
+                    }
                 }
 
                 request.method == "POST" && request.path == "/api/auth" -> {
@@ -507,6 +540,52 @@ class LanHttpServer(
             if (jsonMatch != null) return jsonMatch.groupValues[1]
             val formParams = parseQuery(trimmed)
             return formParams["pin"] ?: ""
+        }
+
+        internal fun parseControlCommand(body: String): ControlCommand? {
+            val trimmed = body.trim()
+            if (trimmed.isEmpty()) return null
+            val type = extractJsonString(trimmed, "type")?.lowercase() ?: return null
+            return when (type) {
+                "tap" -> {
+                    val x = extractJsonFloat(trimmed, "x") ?: return null
+                    val y = extractJsonFloat(trimmed, "y") ?: return null
+                    ControlCommand.Tap(x, y)
+                }
+                "swipe" -> {
+                    val x1 = extractJsonFloat(trimmed, "x1") ?: return null
+                    val y1 = extractJsonFloat(trimmed, "y1") ?: return null
+                    val x2 = extractJsonFloat(trimmed, "x2") ?: return null
+                    val y2 = extractJsonFloat(trimmed, "y2") ?: return null
+                    val dur = extractJsonFloat(trimmed, "duration")?.toLong() ?: 220L
+                    ControlCommand.Swipe(x1, y1, x2, y2, dur)
+                }
+                "nav" -> {
+                    val action = extractJsonString(trimmed, "action") ?: return null
+                    ControlCommand.Nav(action)
+                }
+                "text" -> {
+                    val text = extractJsonString(trimmed, "text") ?: return null
+                    val replace = Regex("\"replace\"\\s*:\\s*true").containsMatchIn(trimmed)
+                    ControlCommand.Text(text, replace)
+                }
+                else -> null
+            }
+        }
+
+        private fun extractJsonString(json: String, key: String): String? {
+            val regex = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"")
+            val raw = regex.find(json)?.groupValues?.get(1) ?: return null
+            return raw
+                .replace("\\\"", "\"")
+                .replace("\\\\", "\\")
+                .replace("\\n", "\n")
+                .replace("\\t", "\t")
+        }
+
+        private fun extractJsonFloat(json: String, key: String): Float? {
+            val regex = Regex("\"${Regex.escape(key)}\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)")
+            return regex.find(json)?.groupValues?.get(1)?.toFloatOrNull()
         }
     }
 }

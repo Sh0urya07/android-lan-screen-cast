@@ -8,8 +8,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lancast.screenbroadcaster.model.BroadcastConfig
+import com.lancast.screenbroadcaster.service.RemoteControlService
 import com.lancast.screenbroadcaster.service.ScreenCastService
 import com.lancast.screenbroadcaster.ui.MainScreen
 import com.lancast.screenbroadcaster.ui.theme.LanScreenCastTheme
@@ -65,17 +68,21 @@ class MainActivity : ComponentActivity() {
         setContent {
             LanScreenCastTheme {
                 val broadcastState by ScreenCastService.state.collectAsStateWithLifecycle()
+                val remoteEnabled by RemoteControlService.connected.collectAsStateWithLifecycle()
                 MainScreen(
                     state = broadcastState,
                     config = configState,
                     portText = portTextState,
+                    remoteControlEnabled = remoteEnabled,
                     onPortTextChange = { portTextState = it },
                     onConfigChange = { configState = it },
                     onStartClick = ::requestPermissionsAndStart,
                     onStopClick = { ScreenCastService.stopService(this) },
                     onCopyUrl = ::copyUrlToClipboard,
                     onShareUrl = ::shareUrl,
-                    onRefreshNetwork = { ScreenCastService.refreshNetworkSnapshot() }
+                    onRefreshNetwork = { ScreenCastService.refreshNetworkSnapshot() },
+                    onOpenAccessibilitySettings = ::openAccessibilitySettings,
+                    onOpenAppInfo = ::openAppInfo
                 )
             }
         }
@@ -124,5 +131,16 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_TEXT, "Watch my Android screen on Wi-Fi: $url")
         }
         startActivity(Intent.createChooser(shareIntent, "Share Broadcast Webpage"))
+    }
+
+    private fun openAccessibilitySettings() {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    private fun openAppInfo() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+        }
+        startActivity(intent)
     }
 }

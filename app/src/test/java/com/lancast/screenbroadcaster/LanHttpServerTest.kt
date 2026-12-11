@@ -198,4 +198,78 @@ class LanHttpServerTest {
             server.stop()
         }
     }
+
+    @Test
+    fun parsesAndDispatchesRemoteControlCommands() {
+        val broadcaster = FrameBroadcaster()
+        val receivedCommands = mutableListOf<LanHttpServer.ControlCommand>()
+        val server = LanHttpServer(
+            port = 0,
+            broadcaster = broadcaster,
+            pinCode = "1234",
+            statusProvider = {
+                LanHttpServer.StreamStatusSnapshot(
+                    streaming = true,
+                    width = 1080,
+                    height = 2400,
+                    fps = 20,
+                    remoteControlEnabled = true
+                )
+            },
+            controlHandler = { cmd ->
+                receivedCommands.add(cmd)
+                true
+            }
+        )
+        server.start()
+        try {
+            val baseUrl = "http://127.0.0.1:${server.boundPort}"
+
+            val unauth = (URL("$baseUrl/api/control").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                outputStream.use { it.write("""{"type":"tap","x":0.5,"y":0.5}""".toByteArray()) }
+            }
+            assertEquals(401, unauth.responseCode)
+
+            val tapConn = (URL("$baseUrl/api/control?pin=1234").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                outputStream.use { it.write("""{"type":"tap","x":0.25,"y":0.75}""".toByteArray()) }
+            }
+            assertEquals(200, tapConn.responseCode)
+
+            val swipeConn = (URL("$baseUrl/api/control?pin=1234").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                outputStream.use {
+                    it.write("""{"type":"swipe","x1":0.5,"y1":0.8,"x2":0.5,"y2":0.2,"duration":180}""".toByteArray())
+                }
+            }
+            assertEquals(200, swipeConn.responseCode)
+
+            val navConn = (URL("$baseUrl/api/control?pin=1234").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                outputStream.use { it.write("""{"type":"nav","action":"back"}""".toByteArray()) }
+            }
+            assertEquals(200, navConn.responseCode)
+
+            val textConn = (URL("$baseUrl/api/control?pin=1234").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                outputStream.use { it.write("""{"type":"text","text":"hello","replace":true}""".toByteArray()) }
+            }
+            assertEquals(200, textConn.responseCode)
+
+            assertEquals(4, receivedCommands.size)
+            assertEquals(LanHttpServer.ControlCommand.Tap(0.25f, 0.75f), receivedCommands[0])
+            assertEquals(LanHttpServer.ControlCommand.Swipe(0.5f, 0.8f, 0.5f, 0.2f, 180L), receivedCommands[1])
+            assertEquals(LanHttpServer.ControlCommand.Nav("back"), receivedCommands[2])
+            assertEquals(LanHttpServer.ControlCommand.Text("hello", true), receivedCommands[3])
+        } finally {
+            broadcaster.shutdown()
+            server.stop()
+        }
+    }
 }
