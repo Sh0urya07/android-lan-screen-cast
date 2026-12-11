@@ -258,71 +258,71 @@ class LanHttpServer(
         output: BufferedOutputStream,
         wsKey: String
     ) {
-        val accept = computeWebSocketAccept(wsKey)
-        val handshake = buildString {
-            append("HTTP/1.1 101 Switching Protocols\r\n")
-            append("Upgrade: websocket\r\n")
-            append("Connection: Upgrade\r\n")
-            append("Sec-WebSocket-Accept: $accept\r\n")
-            append("\r\n")
-        }
-        output.write(handshake.toByteArray(StandardCharsets.US_ASCII))
-        output.flush()
-
         val wsOpen = AtomicBoolean(true)
-        clientPool?.execute {
-            try {
-                while (running.get() && wsOpen.get()) {
-                    val b0 = input.read()
-                    if (b0 == -1) break
-                    val opcode = b0 and 0x0F
-                    if (opcode == 0x8) break // Client close frame
-                    val b1 = input.read()
-                    if (b1 == -1) break
-                    val masked = (b1 and 0x80) != 0
-                    var len = (b1 and 0x7F).toLong()
-                    if (len == 126L) {
-                        val hi = input.read()
-                        val lo = input.read()
-                        if (hi == -1 || lo == -1) break
-                        len = ((hi shl 8) or lo).toLong()
-                    } else if (len == 127L) {
-                        var ext = 0L
-                        for (i in 0 until 8) {
-                            val next = input.read()
-                            if (next == -1) {
-                                ext = -1L
-                                break
-                            }
-                            ext = (ext shl 8) or next.toLong()
-                        }
-                        if (ext < 0) break
-                        len = ext
-                    }
-                    val toSkip = len + if (masked) 4L else 0L
-                    var skipped = 0L
-                    while (skipped < toSkip) {
-                        val n = input.skip(toSkip - skipped)
-                        if (n <= 0) {
-                            if (input.read() == -1) break
-                            skipped += 1
-                        } else {
-                            skipped += n
-                        }
-                    }
-                }
-            } catch (_: IOException) {
-            } finally {
-                wsOpen.set(false)
-                try {
-                    socket.close()
-                } catch (_: IOException) {
-                }
-            }
-        }
-
         val subscription = audioBroadcaster.openSubscription()
         try {
+            val accept = computeWebSocketAccept(wsKey)
+            val handshake = buildString {
+                append("HTTP/1.1 101 Switching Protocols\r\n")
+                append("Upgrade: websocket\r\n")
+                append("Connection: Upgrade\r\n")
+                append("Sec-WebSocket-Accept: $accept\r\n")
+                append("\r\n")
+            }
+            output.write(handshake.toByteArray(StandardCharsets.US_ASCII))
+            output.flush()
+
+            clientPool?.execute {
+                try {
+                    while (running.get() && wsOpen.get()) {
+                        val b0 = input.read()
+                        if (b0 == -1) break
+                        val opcode = b0 and 0x0F
+                        if (opcode == 0x8) break // Client close frame
+                        val b1 = input.read()
+                        if (b1 == -1) break
+                        val masked = (b1 and 0x80) != 0
+                        var len = (b1 and 0x7F).toLong()
+                        if (len == 126L) {
+                            val hi = input.read()
+                            val lo = input.read()
+                            if (hi == -1 || lo == -1) break
+                            len = ((hi shl 8) or lo).toLong()
+                        } else if (len == 127L) {
+                            var ext = 0L
+                            for (i in 0 until 8) {
+                                val next = input.read()
+                                if (next == -1) {
+                                    ext = -1L
+                                    break
+                                }
+                                ext = (ext shl 8) or next.toLong()
+                            }
+                            if (ext < 0) break
+                            len = ext
+                        }
+                        val toSkip = len + if (masked) 4L else 0L
+                        var skipped = 0L
+                        while (skipped < toSkip) {
+                            val n = input.skip(toSkip - skipped)
+                            if (n <= 0) {
+                                if (input.read() == -1) break
+                                skipped += 1
+                            } else {
+                                skipped += n
+                            }
+                        }
+                    }
+                } catch (_: IOException) {
+                } finally {
+                    wsOpen.set(false)
+                    try {
+                        socket.close()
+                    } catch (_: IOException) {
+                    }
+                }
+            }
+
             while (running.get() && wsOpen.get()) {
                 val chunk = subscription.pollChunk(timeoutMs = 1500L)
                 if (chunk != null) {

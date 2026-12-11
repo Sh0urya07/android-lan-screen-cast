@@ -166,9 +166,13 @@ class LanHttpServerTest {
                 out.flush()
 
                 val input = BufferedInputStream(socket.getInputStream())
-                val headerBuf = ByteArray(512)
-                val headerLen = input.read(headerBuf)
-                val headerText = String(headerBuf, 0, headerLen, StandardCharsets.US_ASCII)
+                val headerBuilder = StringBuilder()
+                while (!headerBuilder.endsWith("\r\n\r\n")) {
+                    val ch = input.read()
+                    if (ch == -1) break
+                    headerBuilder.append(ch.toChar())
+                }
+                val headerText = headerBuilder.toString()
                 assertTrue(headerText.contains("101 Switching Protocols"))
                 assertTrue(headerText.contains("Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo="))
 
